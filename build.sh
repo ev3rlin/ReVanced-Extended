@@ -191,7 +191,7 @@ if [ -f "$TEMP_DIR/old_build_state.md" ]; then
 		[ -z "$_cl" ] && continue
 		if ! grep -qxF "$_cl" <<<"$_old_state"; then
 			if [ "$_has_changes" = false ]; then
-				log "### Changelog"
+				log "### Changelog:"
 				_has_changes=true
 			fi
 			log "$_cl"
