@@ -166,7 +166,23 @@ workflow_step() {
 		script {exit}
 	' "$WORKFLOW" >"$dir/step.sh"
 	[ -s "$dir/step.sh" ] || fail "missing workflow step: $name"
-	(cd "$dir/work" && RUNNER_TEMP="$dir/runner" GITHUB_OUTPUT="$dir/output" bash -e -o pipefail "$dir/step.sh")
+	(cd "$dir/work" && RUNNER_TEMP="$dir/runner" GITHUB_OUTPUT="$dir/output" GITHUB_ENV="$dir/env" bash -e -o pipefail "$dir/step.sh")
+}
+
+test_prepare_notes_output() {
+	local dir="$TEST_DIR/prepare-notes"
+	mkdir -p "$dir/work/scripts" "$dir/runner"
+	cp "$ROOT/scripts/release_notes.sh" "$dir/work/scripts/release_notes.sh"
+	printf '## 2026-12-07\n- New note\n' >"$dir/work/release-notes.md"
+	workflow_step "Prepare release notes" "$dir"
+	grep -qx 'has_notes=true' "$dir/output" || fail "new notes output not set"
+	grep -q '^RELEASE_NOTES_FILE=' "$dir/env" || fail "new notes file not exported"
+	: >"$dir/output"
+	: >"$dir/env"
+	printf '## Build No. 100 (2026-12-07)\n- Old note\n' >"$dir/work/release-notes.md"
+	workflow_step "Prepare release notes" "$dir"
+	[ ! -s "$dir/output" ] && [ ! -s "$dir/env" ] || fail "old notes activated"
+	echo "PASS: workflow output reflects whether new notes exist"
 }
 
 test_telegram() {
@@ -283,5 +299,6 @@ test_workflow() {
 test_notes
 test_history
 test_order
+test_prepare_notes_output
 test_telegram
 test_workflow

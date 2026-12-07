@@ -101,6 +101,7 @@ jobs:
           echo "NEXT_VER_CODE=$NEXT_VER_CODE" >> $GITHUB_OUTPUT
 
       - name: Prepare release notes
+        id: release_notes
         if: github.ref_name == 'main'
         run: |
           bash scripts/release_notes.sh release-notes.md \
@@ -111,6 +112,7 @@ jobs:
           if [ -s "$RUNNER_TEMP/release-notes-new.md" ]; then
             cp release-notes.md "$RUNNER_TEMP/release-notes-original.md"
             echo "RELEASE_NOTES_FILE=$RUNNER_TEMP/release-notes-new.md" >> "$GITHUB_ENV"
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build modules/APKs
@@ -165,7 +167,7 @@ jobs:
             "$RUNNER_TEMP/release-history-next.json"
 
       - name: Guard release notes before publication
-        if: github.ref_name == 'main' && env.RELEASE_NOTES_FILE != ''
+        if: github.ref_name == 'main' && steps.release_notes.outputs.has_notes == 'true'
         run: |
           git fetch origin
           CURRENT_BASE=missing
@@ -318,7 +320,7 @@ jobs:
           curl -X POST --data-urlencode "parse_mode=Markdown" --data-urlencode "disable_web_page_preview=true" --data-urlencode "text=${MSG}" --data-urlencode "chat_id=${TG_CHAT}" "$POST"
 
       - name: Finalize release notes
-        if: github.ref_name == 'main' && env.RELEASE_NOTES_FILE != ''
+        if: github.ref_name == 'main' && steps.release_notes.outputs.has_notes == 'true'
         run: |
           git fetch origin
           MAIN_DIR="$RUNNER_TEMP/release-notes-main"
