@@ -42,44 +42,6 @@
   * <ins>Root</ins> versions: use [zygisk-detach](https://github.com/j-hc/zygisk-detach) to detach YouTube and YT Music from Play Store if you are using magisk modules
   * <ins>Non-root</ins> versions: require [MicroG-RE](https://github.com/MorpheApp/MicroG-RE) to work
 
-### One-time release notes
-
-Add dated entries to `release-notes.md` on `main` before a release:
-
-```markdown
-## 2026-12-07
-- This project has migrated to Morphe.
-
-## 2026-12-08
-- Another announcement.
-```
-
-Each header must use a valid `YYYY-MM-DD` date and a space after `##`. All
-unpublished dated sections are included in the next `main` release. Once
-published, their headers are changed to `## Build No. 101 (2026-12-07)` using
-the release number and the original date. Those sections are not published
-again, even if edited. To announce another change, add a new dated section.
-Blank lines in notes are omitted from the published changelog.
-
-Root modules show the last 50 releases, starting with the first release after
-this feature is enabled. Telegram receives only the current release. The dates
-are kept in `release-notes.md`, not added to the release changelog. Other
-branches do not use these notes.
-
-Before publishing notes, the workflow saves `release-notes.pending.json` in the
-`update` branch. It removes this guard only after the release is published and
-the updated notes are pushed to `main`. If a run fails while the guard exists,
-later builds stop rather than resend notes or overwrite concurrent edits.
-To recover, inspect the guard's `version`, `original`, and `published` fields
-and check whether that GitHub release was published. If it was, reconcile
-`release-notes.md` on `main` with `published` without losing subsequent edits,
-and verify the release, module changelog, and Telegram notification. If it was
-not, leave the notes unpublished. Only after resolving the situation, remove
-`release-notes.pending.json` from `update` and restart the build if needed.
-
-Run the release tests with `bash scripts/release_test.sh` (requires `jq` and
-Git).
-
 ## 🙏 Credits
 
   [j-hc](https://github.com/j-hc) for [zygisk-detach](https://github.com/j-hc/zygisk-detach) and the [ReVanced apps builder](https://github.com/j-hc/revanced-magisk-module) and some more technical stuff
