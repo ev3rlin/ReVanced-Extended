@@ -192,9 +192,9 @@ set_prebuilts() {
 get_latest_app_version() {
 	local src=$1 app=$2
 	local content=""
-	local ver_file="patches/src/main/kotlin/app/morphe/patches/${app}/utils/compatibility/Constants.kt"
+	local ver_file="patches/src/main/kotlin/app/morphe/patches/${app}/shared/Constants.kt"
 
-	# New format only: fetch Constants.kt from app utils/compatibility path on main branch.
+	# Morphe stores supported app targets in the app's shared Constants.kt file.
 	content=$(curl -fsL "https://raw.githubusercontent.com/${src}/main/${ver_file}" 2>/dev/null) || return 1
 
 	[ -n "$content" ] || return 1
@@ -209,8 +209,10 @@ get_latest_app_version() {
 		}
 
 		in_target {
-			if (match($0, /version[[:space:]]*=[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)"/, m)) {
-				version = m[1]
+			if (match($0, /version[[:space:]]*=[[:space:]]*"[0-9]+\.[0-9]+\.[0-9]+"/)) {
+				version = substr($0, RSTART, RLENGTH)
+				sub(/^[^"]*"/, "", version)
+				sub(/".*$/, "", version)
 			}
 			if ($0 ~ /isExperimental[[:space:]]*=[[:space:]]*true/) {
 				experimental = 1
