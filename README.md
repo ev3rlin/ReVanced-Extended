@@ -42,6 +42,11 @@
   * <ins>Root</ins> versions: use [zygisk-detach](https://github.com/j-hc/zygisk-detach) to detach YouTube and YT Music from Play Store if you are using magisk modules
   * <ins>Non-root</ins> versions: require [MicroG-RE](https://github.com/MorpheApp/MicroG-RE) to work
 
+### Release changelog
+
+Root modules show the last 50 releases, starting with the first release after
+this feature is enabled. Telegram receives only the current release.
+
 ## 🙏 Credits
 
   [j-hc](https://github.com/j-hc) for [zygisk-detach](https://github.com/j-hc/zygisk-detach) and the [ReVanced apps builder](https://github.com/j-hc/revanced-magisk-module) and some more technical stuff

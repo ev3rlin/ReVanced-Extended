@@ -16,6 +16,9 @@ jobs:
   run:
     permissions: write-all
     runs-on: ubuntu-latest
+    concurrency:
+      group: build-modules-${{ github.ref_name }}
+      cancel-in-progress: false
     steps:
       - uses: actions/setup-java@v5
         with:
@@ -118,6 +121,27 @@ jobs:
           cp -f build.md build.tmp
           cp -f build-state.md build-state.tmp 2>/dev/null || :
 
+      - name: Prepare module changelog history
+        if: github.ref_name == 'main'
+        run: |
+          git fetch origin
+          if git show-ref --verify --quiet refs/remotes/origin/update; then
+            git rev-parse origin/update > "$RUNNER_TEMP/release-history-base"
+          else
+            echo "missing" > "$RUNNER_TEMP/release-history-base"
+          fi
+          if git cat-file -e origin/update:release-history.json 2>/dev/null; then
+            git show origin/update:release-history.json > "$RUNNER_TEMP/release-history.json"
+          else
+            printf '[]\n' > "$RUNNER_TEMP/release-history.json"
+          fi
+          python3 scripts/release_history.py \
+            "$RUNNER_TEMP/release-history.json" \
+            "${{ steps.release_info.outputs.NEXT_VER_CODE }}" \
+            build.tmp \
+            "$RUNNER_TEMP/module-changelog.md" \
+            "$RUNNER_TEMP/release-history-next.json"
+
       - name: Upload modules to release
         uses: svenstaro/upload-release-action@v2
         with:
@@ -134,8 +158,21 @@ jobs:
         id: update_config
         if: github.ref_name == 'main'
         run: |
+          git fetch origin
+          CURRENT_BASE=missing
+          if git show-ref --verify --quiet refs/remotes/origin/update; then
+            CURRENT_BASE=$(git rev-parse origin/update)
+          fi
+          if [ "$CURRENT_BASE" != "$(cat "$RUNNER_TEMP/release-history-base")" ]; then
+            echo "::error::The update branch changed after preparing the release; its changelog was not overwritten."
+            exit 1
+          fi
           git checkout -f update || git switch --discard-changes --orphan update
-          cp -f build.tmp build.md
+          if [ "$CURRENT_BASE" != "missing" ]; then
+            git merge --ff-only origin/update
+          fi
+          cp "$RUNNER_TEMP/module-changelog.md" build.md
+          cp "$RUNNER_TEMP/release-history-next.json" release-history.json
           cp -f build-state.tmp build-state.md 2>/dev/null || :
           get_update_json() {
             echo "{
@@ -166,7 +203,7 @@ jobs:
         with:
           branch: update
           skip_checkout: true
-          file_pattern: build.md build-state.md *-update.json
+          file_pattern: build.md build-state.md release-history.json *-update.json
           commit_message: Bump version ${{ steps.release_info.outputs.NEXT_VER_CODE }}
 
       - name: Report to Telegram
@@ -201,7 +238,7 @@ jobs:
           NOTES+="${NL}ℹ️ Use [zygisk-detach](${ZYGISK_DETACH_URL}) to detach YouTube and YouTube Music from Play Store to prevent auto-updates and root modules issues"
           NOTES=${NOTES#"$NL"}
 
-          BODY="$(sed 's/^### \(.*[^ ]\) *:/*▼ \1:*/g; s/^\* \*\*/↪ \*\*/g; s/^\* `/↪ \*\*/g; s/`/*/g; s/^\* /\↪/g; s/\*\*/\*/g; s/^- /↪ /g; /^==/d;' ../build.md)"
+          BODY="$(sed 's/^### \(.*[^ ]\) *:/*▼ \1:*/g; s/^\* \*\*/↪ \*\*/g; s/^\* `/↪ \*\*/g; s/`/*/g; s/^\* /\↪/g; s/\*\*/\*/g; s/^- /↪ /g; /^==/d;' ../build.tmp)"
           MSG="*New build! | Build No. ${{ steps.release_info.outputs.NEXT_VER_CODE }}*
 
           ${BODY}
