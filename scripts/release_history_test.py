@@ -1,6 +1,7 @@
 import unittest
 
 from release_history import render_history, update_history
+from release_notes import prepare
 
 
 class ReleaseHistoryTest(unittest.TestCase):
@@ -37,6 +38,18 @@ class ReleaseHistoryTest(unittest.TestCase):
     def test_invalid_version_is_rejected(self):
         with self.assertRaises(ValueError):
             update_history([], "not-a-number", "New")
+
+    def test_published_note_remains_in_history_but_not_next_release(self):
+        notes = "## 2026-12-07\n- Migration to Morphe\n"
+        first_note, published = prepare(notes, "1")
+        history = update_history([], "1", "### Changelog:\n" + first_note)
+
+        next_note, _ = prepare(published, "2")
+        next_changelog = "### Changelog:\n- New patches\n" + next_note
+        history = update_history(history, "2", next_changelog)
+
+        self.assertNotIn("Migration to Morphe", next_changelog)
+        self.assertIn("## Build No. 1\n\n### Changelog:\n- Migration to Morphe", render_history(history))
 
 
 if __name__ == "__main__":

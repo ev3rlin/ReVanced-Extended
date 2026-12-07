@@ -198,6 +198,14 @@ if [ -f "$TEMP_DIR/old_build_state.md" ]; then
 		fi
 	done <<<"$_full_build"
 fi
+
+
+if [ -n "${RELEASE_NOTES_FILE:-}" ]; then
+	if ! grep -q '^### Changelog:' build.md; then log "### Changelog:"; fi
+	printf '\n' >>build.md
+	cat "$RELEASE_NOTES_FILE" >>build.md
+	printf '\n' >>build.md
+fi
 # [--- ---]
 
 SKIPPED=$(cat "$TEMP_DIR"/skipped 2>/dev/null || :)
