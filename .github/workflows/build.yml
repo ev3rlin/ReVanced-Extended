@@ -103,7 +103,7 @@ jobs:
       - name: Prepare release notes
         if: github.ref_name == 'main'
         run: |
-          python3 scripts/release_notes.py release-notes.md \
+          bash scripts/release_notes.sh release-notes.md \
             "${{ steps.release_info.outputs.NEXT_VER_CODE }}" \
             "$RUNNER_TEMP/release-notes-new.md" \
             "$RUNNER_TEMP/release-notes-published.md" \
@@ -157,7 +157,7 @@ jobs:
           else
             printf '[]\n' > "$RUNNER_TEMP/release-history.json"
           fi
-          python3 scripts/release_history.py \
+          bash scripts/release_history.sh \
             "$RUNNER_TEMP/release-history.json" \
             "${{ steps.release_info.outputs.NEXT_VER_CODE }}" \
             build.tmp \

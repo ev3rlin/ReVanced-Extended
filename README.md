@@ -77,6 +77,9 @@ and verify the release, module changelog, and Telegram notification. If it was
 not, leave the notes unpublished. Only after resolving the situation, remove
 `release-notes.pending.json` from `update` and restart the build if needed.
 
+Run the release tests with `bash scripts/release_test.sh` (requires `jq` and
+Git).
+
 ## 🙏 Credits
 
   [j-hc](https://github.com/j-hc) for [zygisk-detach](https://github.com/j-hc/zygisk-detach) and the [ReVanced apps builder](https://github.com/j-hc/revanced-magisk-module) and some more technical stuff
