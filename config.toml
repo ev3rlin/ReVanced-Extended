@@ -22,7 +22,7 @@ build-mode = "both"
 version = "21.13.164"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/google-inc/youtube"
 archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.google.android.youtube"
-patcher-args = "-e 'Custom branding' -OcustomName='YouTube Morphe' -OappIcon='black' -e 'Theme' -OlightThemeColor=#FFF9F9F9"
+patcher-args = "-e 'Custom branding' -OcustomName='YouTube Morphe' -OappIcon='custom' -OcustomIcon='assets/morphe/branding/youtube/vanced_black/launcher' -e 'Change header' -Ocustom='assets/morphe/branding/youtube/vanced_black/header' -e 'Theme' -OlightThemeColor=#FFF9F9F9"
 
 # https://github.com/j-hc/revanced-magisk-module/issues/554
 [YouTube-Music-RVX]
@@ -32,4 +32,4 @@ arch = "both"
 version = "9.15.51"
 apkmirror-dlurl = "https://www.apkmirror.com/apk/google-inc/youtube-music"
 archive-dlurl = "https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music"
-patcher-args = "-e 'Custom branding' -OcustomName='YT Music Morphe' -OappIcon='black'"
+patcher-args = "-e 'Custom branding' -OcustomName='YT Music Morphe' -OappIcon='custom' -OcustomIcon='assets/morphe/branding/music/vanced_black/launcher' -e 'Change header' -Ocustom='assets/morphe/branding/music/vanced_black/header'"
