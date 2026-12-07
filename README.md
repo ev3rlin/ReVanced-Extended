@@ -18,16 +18,16 @@
 
 | Patch / Application | YouTube RVX | YouTube Music RVX |
 |----------------------|-------------|-------------------|
-| Included patches | • Visual preferences icons for YouTube<br>• Return YouTube Username | • Visual preferences icons for YouTube Music<br>• Return YouTube Username<br>• Disable music video in album |
-| Excluded patches | • Custom header for YouTube | • Custom header for YouTube Music |
-| App name | YouTube RVX | YT Music RVX |
+| Included patches | All default | All default |
+| Excluded patches | - | - |
+| App name | YouTube Morphe | YT Music Morphe |
 | App icon | [Vanced Black](https://github.com/anddea/revanced-patches/wiki/Icons) | [Vanced Black](https://github.com/anddea/revanced-patches/wiki/Icons) |
 | Light Theme Background Color | #FFF9F9F9 | - |
 
 
 ## 🚀 Features
 
-  * Updated automatically with the latest supported versions of apps and [anddea patches (stable version)](https://github.com/anddea/revanced-patches)
+  * Updated automatically with the latest supported app versions and [Morphe patches (stable version)](https://github.com/MorpheApp/morphe-patches)
   * Optimize APKs and modules for size
   * Fully open-source and free to use
   * Modules:
@@ -84,6 +84,6 @@ Git).
 
   [j-hc](https://github.com/j-hc) for [zygisk-detach](https://github.com/j-hc/zygisk-detach) and the [ReVanced apps builder](https://github.com/j-hc/revanced-magisk-module) and some more technical stuff
 
-  [Morphe](https://github.com/MorpheApp) for [MicroG-RE](https://github.com/MorpheApp/MicroG-RE)
+  [anddea](https://github.com/anddea) for custom icons from [revanced-extended patches](https://github.com/anddea/revanced-patches)
 
-  [anddea](https://github.com/anddea) for [revanced-extended patches](https://github.com/anddea/revanced-patches)
+  [Morphe](https://github.com/MorpheApp) for [Morphe patches](https://github.com/MorpheApp/morphe-patches) and [MicroG-RE](https://github.com/MorpheApp/MicroG-RE)
