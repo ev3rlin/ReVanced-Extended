@@ -16,6 +16,9 @@ jobs:
   run:
     permissions: write-all
     runs-on: ubuntu-latest
+    concurrency:
+      group: build-modules-${{ github.ref_name }}
+      cancel-in-progress: false
     steps:
       - uses: actions/setup-java@v5
         with:
@@ -33,6 +36,15 @@ jobs:
         run: |
           # Load build-state.md from update branch for diff-based changelog
           git show origin/update:build-state.md > build-state.md 2>/dev/null || :
+
+      - name: Check release notes guard
+        if: github.ref_name == 'main'
+        run: |
+          git fetch origin
+          if git cat-file -e origin/update:release-notes.pending.json 2>/dev/null; then
+            echo "::error::A previous release has unresolved release notes. See README.md for recovery."
+            exit 1
+          fi
 
       - name: Update config
         if: ${{ inputs.from_ci }}
@@ -88,6 +100,21 @@ jobs:
           echo "TAG=$NEXT_VER_CODE" >> $GITHUB_OUTPUT
           echo "NEXT_VER_CODE=$NEXT_VER_CODE" >> $GITHUB_OUTPUT
 
+      - name: Prepare release notes
+        id: release_notes
+        if: github.ref_name == 'main'
+        run: |
+          bash scripts/release_notes.sh release-notes.md \
+            "${{ steps.release_info.outputs.NEXT_VER_CODE }}" \
+            "$RUNNER_TEMP/release-notes-new.md" \
+            "$RUNNER_TEMP/release-notes-published.md" \
+            "$RUNNER_TEMP/release-notes.pending.json"
+          if [ -s "$RUNNER_TEMP/release-notes-new.md" ]; then
+            cp release-notes.md "$RUNNER_TEMP/release-notes-original.md"
+            echo "RELEASE_NOTES_FILE=$RUNNER_TEMP/release-notes-new.md" >> "$GITHUB_ENV"
+            echo "has_notes=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build modules/APKs
         run: if [ -f "config.json" ]; then ./build.sh config.json; else ./build.sh config.toml; fi
         env:
@@ -118,6 +145,64 @@ jobs:
           cp -f build.md build.tmp
           cp -f build-state.md build-state.tmp 2>/dev/null || :
 
+      - name: Prepare module changelog history
+        if: github.ref_name == 'main'
+        run: |
+          git fetch origin
+          if git show-ref --verify --quiet refs/remotes/origin/update; then
+            git rev-parse origin/update > "$RUNNER_TEMP/release-history-base"
+          else
+            echo "missing" > "$RUNNER_TEMP/release-history-base"
+          fi
+          if git cat-file -e origin/update:release-history.json 2>/dev/null; then
+            git show origin/update:release-history.json > "$RUNNER_TEMP/release-history.json"
+          else
+            printf '[]\n' > "$RUNNER_TEMP/release-history.json"
+          fi
+          bash scripts/release_history.sh \
+            "$RUNNER_TEMP/release-history.json" \
+            "${{ steps.release_info.outputs.NEXT_VER_CODE }}" \
+            build.tmp \
+            "$RUNNER_TEMP/module-changelog.md" \
+            "$RUNNER_TEMP/release-history-next.json"
+
+      - name: Guard release notes before publication
+        if: github.ref_name == 'main' && steps.release_notes.outputs.has_notes == 'true'
+        run: |
+          git fetch origin
+          CURRENT_BASE=missing
+          if git show-ref --verify --quiet refs/remotes/origin/update; then
+            CURRENT_BASE=$(git rev-parse origin/update)
+          fi
+          if [ "$CURRENT_BASE" != "$(cat "$RUNNER_TEMP/release-history-base")" ]; then
+            echo "::error::The update branch changed while preparing the release; no release was published."
+            exit 1
+          fi
+          git show origin/main:release-notes.md > "$RUNNER_TEMP/release-notes-current.md"
+          if ! cmp -s "$RUNNER_TEMP/release-notes-original.md" "$RUNNER_TEMP/release-notes-current.md"; then
+            echo "::error::release-notes.md changed on main during the build; no release was published."
+            exit 1
+          fi
+          if git cat-file -e origin/update:release-notes.pending.json 2>/dev/null; then
+            echo "::error::A previous release has unresolved release notes. See README.md for recovery."
+            exit 1
+          fi
+          GUARD_DIR="$RUNNER_TEMP/release-guard-worktree"
+          if git show-ref --verify --quiet refs/remotes/origin/update; then
+            git worktree add --detach "$GUARD_DIR" origin/update
+          else
+            git worktree add --detach "$GUARD_DIR" HEAD
+            git -C "$GUARD_DIR" switch --orphan release-guard-initial-update
+          fi
+          cp "$RUNNER_TEMP/release-notes.pending.json" "$GUARD_DIR/release-notes.pending.json"
+          git -C "$GUARD_DIR" add release-notes.pending.json
+          git -C "$GUARD_DIR" -c user.name="github-actions[bot]" \
+            -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit -m "Guard release notes for build ${{ steps.release_info.outputs.NEXT_VER_CODE }}"
+          git -C "$GUARD_DIR" push origin HEAD:refs/heads/update
+          git fetch origin
+          git rev-parse origin/update > "$RUNNER_TEMP/release-history-base"
+
       - name: Upload modules to release
         uses: svenstaro/upload-release-action@v2
         with:
@@ -134,8 +219,21 @@ jobs:
         id: update_config
         if: github.ref_name == 'main'
         run: |
+          git fetch origin
+          CURRENT_BASE=missing
+          if git show-ref --verify --quiet refs/remotes/origin/update; then
+            CURRENT_BASE=$(git rev-parse origin/update)
+          fi
+          if [ "$CURRENT_BASE" != "$(cat "$RUNNER_TEMP/release-history-base")" ]; then
+            echo "::error::The update branch changed after preparing the release; its changelog was not overwritten."
+            exit 1
+          fi
           git checkout -f update || git switch --discard-changes --orphan update
-          cp -f build.tmp build.md
+          if [ "$CURRENT_BASE" != "missing" ]; then
+            git merge --ff-only origin/update
+          fi
+          cp "$RUNNER_TEMP/module-changelog.md" build.md
+          cp "$RUNNER_TEMP/release-history-next.json" release-history.json
           cp -f build-state.tmp build-state.md 2>/dev/null || :
           get_update_json() {
             echo "{
@@ -166,7 +264,7 @@ jobs:
         with:
           branch: update
           skip_checkout: true
-          file_pattern: build.md build-state.md *-update.json
+          file_pattern: build.md build-state.md release-history.json *-update.json
           commit_message: Bump version ${{ steps.release_info.outputs.NEXT_VER_CODE }}
 
       - name: Report to Telegram
@@ -201,7 +299,7 @@ jobs:
           NOTES+="${NL}ℹ️ Use [zygisk-detach](${ZYGISK_DETACH_URL}) to detach YouTube and YouTube Music from Play Store to prevent auto-updates and root modules issues"
           NOTES=${NOTES#"$NL"}
 
-          BODY="$(sed 's/^### \(.*[^ ]\) *:/*▼ \1:*/g; s/^\* \*\*/↪ \*\*/g; s/^\* `/↪ \*\*/g; s/`/*/g; s/^\* /\↪/g; s/\*\*/\*/g; s/^- /↪ /g; /^==/d;' ../build.md)"
+          BODY="$(sed 's/^### \(.*[^ ]\) *:/*▼ \1:*/g; s/^\* \*\*/↪ \*\*/g; s/^\* `/↪ \*\*/g; s/`/*/g; s/^\* /\↪/g; s/\*\*/\*/g; s/^- /↪ /g; /^==/d;' ../build.tmp)"
           MSG="*New build! | Build No. ${{ steps.release_info.outputs.NEXT_VER_CODE }}*
 
           ${BODY}
@@ -220,3 +318,32 @@ jobs:
           MSG=${MSG:0:9450}
           POST="https://api.telegram.org/bot${TG_TOKEN}/sendMessage"
           curl -X POST --data-urlencode "parse_mode=Markdown" --data-urlencode "disable_web_page_preview=true" --data-urlencode "text=${MSG}" --data-urlencode "chat_id=${TG_CHAT}" "$POST"
+
+      - name: Finalize release notes
+        if: github.ref_name == 'main' && steps.release_notes.outputs.has_notes == 'true'
+        run: |
+          git fetch origin
+          MAIN_DIR="$RUNNER_TEMP/release-notes-main"
+          git worktree add --detach "$MAIN_DIR" origin/main
+          if ! cmp -s "$RUNNER_TEMP/release-notes-original.md" "$MAIN_DIR/release-notes.md"; then
+            echo "::error::release-notes.md changed on main after the release; the guard remains in update. See README.md."
+            exit 1
+          fi
+          cp "$RUNNER_TEMP/release-notes-published.md" "$MAIN_DIR/release-notes.md"
+          git -C "$MAIN_DIR" add release-notes.md
+          git -C "$MAIN_DIR" -c user.name="github-actions[bot]" \
+            -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit -m "Record release notes for build ${{ steps.release_info.outputs.NEXT_VER_CODE }} [skip ci]"
+          git -C "$MAIN_DIR" push origin HEAD:refs/heads/main
+
+          git fetch origin
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/update)" ] ||
+             ! cmp -s "$RUNNER_TEMP/release-notes.pending.json" release-notes.pending.json; then
+            echo "::error::The update branch changed while finalizing release notes; the guard remains. See README.md."
+            exit 1
+          fi
+          git rm release-notes.pending.json
+          git -c user.name="github-actions[bot]" \
+            -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit -m "Complete release notes for build ${{ steps.release_info.outputs.NEXT_VER_CODE }}"
+          git push origin HEAD:refs/heads/update
