@@ -198,37 +198,6 @@ if [ -f "$TEMP_DIR/old_build_state.md" ]; then
 		fi
 	done <<<"$_full_build"
 fi
-
-awk '
-	/^### Changelog:/ && !has_heading {
-		heading = $0
-		has_heading = 1
-		next
-	}
-	/^CLI: / {
-		cli[++cli_count] = $0
-		next
-	}
-	/^\[Patches Changelog\]\(/ {
-		links[++link_count] = $0
-		next
-	}
-	{ lines[++line_count] = $0 }
-	END {
-		if (has_heading) print heading
-		for (i = 1; i <= cli_count; i++) print cli[i]
-		for (i = 1; i <= line_count; i++) print lines[i]
-		for (i = 1; i <= link_count; i++) print links[i]
-	}
-' build.md >"$TEMP_DIR/ordered_build.md"
-mv "$TEMP_DIR/ordered_build.md" build.md
-
-if [ -n "${RELEASE_NOTES_FILE:-}" ]; then
-	if ! grep -q '^### Changelog:' build.md; then log "### Changelog:"; fi
-	printf '\n' >>build.md
-	cat "$RELEASE_NOTES_FILE" >>build.md
-	printf '\n' >>build.md
-fi
 # [--- ---]
 
 SKIPPED=$(cat "$TEMP_DIR"/skipped 2>/dev/null || :)
