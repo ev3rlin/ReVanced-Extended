@@ -2,8 +2,8 @@
 
 set -euo pipefail
 
-if [ "$#" -ne 5 ]; then
-	echo "Usage: release_notes.sh NOTES VERSION OUTPUT UPDATED GUARD" >&2
+if [ "$#" -ne 4 ]; then
+	echo "Usage: release_notes.sh NOTES VERSION OUTPUT UPDATED" >&2
 	exit 1
 fi
 
@@ -11,7 +11,6 @@ notes=$1
 version=$2
 output=$3
 updated=$4
-guard=$5
 
 if [[ ! $version =~ ^[0-9]+$ ]]; then
 	echo "Invalid release version: $version" >&2
@@ -77,8 +76,3 @@ if [ -n "$draft_date" ] && [ "$has_text" = false ]; then
 	echo "Release note for $draft_date has no text" >&2
 	exit 1
 fi
-
-jq -n --arg version "$version" --rawfile original "$notes" --rawfile published "$updated" \
-	'{version: $version,
-	  original: ($original | gsub("\r\n?"; "\n")),
-	  published: ($published | gsub("\r\n?"; "\n"))}' >"$guard"

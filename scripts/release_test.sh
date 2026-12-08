@@ -58,34 +58,32 @@ test_notes() {
 ## 2026-12-08
 - A second entry on the same date.
 EOF
-	bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published" "$dir/guard"
+	bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published"
 	printf '%s\n' '- First new line.' '- Second new line.' '- Another new entry.' \
 		'- A second entry on the same date.' >"$dir/expected"
 	assert_files_equal "$dir/expected" "$dir/output" "new notes must be compact"
 	[ "$(grep -c '^## Build No. 101 (2026-12-08)$' "$dir/published")" = 2 ] || fail "same-date sections"
 	grep -q '^## Build No. 100 (2026-12-06)$' "$dir/published" || fail "old section changed"
-	jq -e '.version == "101" and (.original | contains("## 2026-12-07")) and (.published | contains("## Build No. 101 (2026-12-07)"))' "$dir/guard" >/dev/null
-	bash "$ROOT/scripts/release_notes.sh" "$dir/published" 102 "$dir/again" "$dir/again-published" "$dir/again-guard"
+	bash "$ROOT/scripts/release_notes.sh" "$dir/published" 102 "$dir/again" "$dir/again-published"
 	[ ! -s "$dir/again" ] || fail "published notes repeated"
 	assert_files_equal "$dir/published" "$dir/again-published" "published notes changed"
 
 	printf '## 2026-12-07\r\n- "Morphe"\\test\r\n\r\n## 2026-12-08\r\n- Last line' >"$dir/input"
-	bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published" "$dir/guard"
+	bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published"
 	printf '## Build No. 101 (2026-12-07)\r\n- "Morphe"\\test\r\n\r\n## Build No. 101 (2026-12-08)\r\n- Last line' >"$dir/expected"
 	assert_files_equal "$dir/expected" "$dir/published" "original line endings and missing final newline"
-	jq -e '.original == "## 2026-12-07\n- \"Morphe\"\\test\n\n## 2026-12-08\n- Last line"' "$dir/guard" >/dev/null
 
 	for invalid in 'Text without header' '##2026-12-07' '## 2026-02-30' '## 2026-12-07 old-tag'; do
 		printf '%s\nText\n' "$invalid" >"$dir/input"
-		expect_failure bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published" "$dir/guard"
+		expect_failure bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published"
 	done
 	printf '## 2026-12-07\n' >"$dir/input"
-	expect_failure bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published" "$dir/guard"
-	expect_failure bash "$ROOT/scripts/release_notes.sh" "$dir/input" bad "$dir/output" "$dir/published" "$dir/guard"
+	expect_failure bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published"
+	expect_failure bash "$ROOT/scripts/release_notes.sh" "$dir/input" bad "$dir/output" "$dir/published"
 	printf '\n' >"$dir/input"
-	bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published" "$dir/guard"
+	bash "$ROOT/scripts/release_notes.sh" "$dir/input" 101 "$dir/output" "$dir/published"
 	[ ! -s "$dir/output" ] || fail "empty notes"
-	echo "PASS: release notes, dates, formatting, and guard"
+	echo "PASS: release notes, dates, and formatting"
 }
 
 test_history() {
@@ -107,10 +105,10 @@ test_history() {
 	expect_failure bash "$ROOT/scripts/release_history.sh" "$dir/again" bad "$dir/current" "$dir/output" "$dir/next"
 
 	printf '## 2026-12-07\n- Migration to Morphe\n' >"$dir/notes"
-	bash "$ROOT/scripts/release_notes.sh" "$dir/notes" 1 "$dir/note1" "$dir/published" "$dir/guard"
+	bash "$ROOT/scripts/release_notes.sh" "$dir/notes" 1 "$dir/note1" "$dir/published"
 	printf '[]\n' >"$dir/history"
 	bash "$ROOT/scripts/release_history.sh" "$dir/history" 1 "$dir/note1" "$dir/output" "$dir/next"
-	bash "$ROOT/scripts/release_notes.sh" "$dir/published" 2 "$dir/note2" "$dir/published2" "$dir/guard2"
+	bash "$ROOT/scripts/release_notes.sh" "$dir/published" 2 "$dir/note2" "$dir/published2"
 	[ ! -s "$dir/note2" ] || fail "old note included in next release"
 	printf '%s\n' '- New patches' >"$dir/current"
 	bash "$ROOT/scripts/release_history.sh" "$dir/next" 2 "$dir/current" "$dir/output" "$dir/again"
@@ -226,7 +224,7 @@ test_telegram() {
 }
 
 setup_workflow() {
-	local dir=$1
+	local dir=$1 with_update=${2:-true}
 	mkdir -p "$dir/runner"
 	git init -q --bare "$dir/origin.git"
 	git init -q -b main "$dir/work"
@@ -238,18 +236,23 @@ setup_workflow() {
 	git -C "$dir/work" add release-notes.md
 	git -C "$dir/work" commit -q -m initial
 	git -C "$dir/work" push -q -u origin main
-	git -C "$dir/work" switch -q --orphan update
-	printf 'Previous build\n' >"$dir/work/build.md"
-	git -C "$dir/work" add build.md
-	git -C "$dir/work" commit -q -m update
-	git -C "$dir/work" push -q -u origin update
-	git -C "$dir/work" switch -q main
+	if [ "$with_update" = true ]; then
+		git -C "$dir/work" switch -q --orphan update
+		printf 'Previous build\n' >"$dir/work/build.md"
+		git -C "$dir/work" add build.md
+		git -C "$dir/work" commit -q -m update
+		git -C "$dir/work" push -q -u origin update
+		git -C "$dir/work" switch -q main
+	fi
 	git -C "$dir/work" fetch -q origin
 	cp "$dir/work/release-notes.md" "$dir/runner/release-notes-original.md"
 	bash "$ROOT/scripts/release_notes.sh" "$dir/work/release-notes.md" 101 \
-		"$dir/runner/release-notes-new.md" "$dir/runner/release-notes-published.md" \
-		"$dir/runner/release-notes.pending.json"
-	git -C "$dir/work" rev-parse origin/update >"$dir/runner/release-history-base"
+		"$dir/runner/release-notes-new.md" "$dir/runner/release-notes-published.md"
+	if [ "$with_update" = true ]; then
+		git -C "$dir/work" rev-parse origin/update >"$dir/runner/release-history-base"
+	else
+		echo missing >"$dir/runner/release-history-base"
+	fi
 }
 
 publish_update() {
@@ -262,24 +265,14 @@ publish_update() {
 }
 
 commit_update() {
-	local dir=$1 has_notes=$2 pattern expression replacement
+	local dir=$1 pattern
 	local -a paths
 	pattern=$(sed -n 's/^          file_pattern: //p' "$WORKFLOW")
-	expression="\${{ steps.release_notes.outputs.has_notes == 'true' && ' release-notes.pending.json' || '' }}"
-	replacement=
-	if [ "$has_notes" = true ]; then replacement=' release-notes.pending.json'; fi
-	[[ "$pattern" == *"$expression"* ]] || fail "unexpected workflow file pattern"
-	pattern=${pattern/"$expression"/"$replacement"}
 	read -r -a paths <<<"$pattern"
 	[ -n "$(git -C "$dir/work" status -s -- "${paths[@]}")" ] || fail "commit action did not detect changes"
 	git -C "$dir/work" add "${paths[@]}"
 	git -C "$dir/work" commit -q -m "Bump version 101"
 	git -C "$dir/work" push -q origin HEAD:refs/heads/update
-}
-
-guard_exists() {
-	git -C "$1/work" fetch -q origin
-	git -C "$1/work" cat-file -e origin/update:release-notes.pending.json 2>/dev/null
 }
 
 edit_main() {
@@ -293,19 +286,26 @@ edit_main() {
 
 test_workflow() {
 	local dir
+	awk '
+		/^      - name: Update changelog and update json$/ {prepare=NR}
+		/^      - uses: stefanzweifel\/git-auto-commit-action@v7$/ {commit=NR}
+		/^      - name: Finalize release notes$/ {notes=NR}
+		/^      - name: Report to Telegram$/ {telegram=NR}
+		END {exit !(prepare && prepare < commit && commit < notes && notes < telegram)}
+	' "$WORKFLOW" || fail "release steps are in the wrong order"
 	dir="$TEST_DIR/success"
 	setup_workflow "$dir"
-	workflow_step "Guard release notes before publication" "$dir"
-	guard_exists "$dir" || fail "guard missing before publication"
+	workflow_step "Check release notes before publication" "$dir"
+	[ "$(git -C "$dir/work" rev-parse origin/update)" = "$(cat "$dir/runner/release-history-base")" ] || fail "update changed before publication"
+	[ "$(git --git-dir="$dir/origin.git" for-each-ref --format='%(refname)' refs/heads | wc -l)" -eq 2 ] || fail "unexpected branch before publication"
 	publish_update "$dir"
+	expect_failure workflow_step "Finalize release notes" "$dir"
+	git -C "$dir/work" show origin/main:release-notes.md | grep -q '^## 2026-12-07$' || fail "notes finalized before update"
+	commit_update "$dir"
 	workflow_step "Finalize release notes" "$dir"
-	guard_exists "$dir" || fail "guard was removed before the update commit"
-	[ -n "$(git -C "$dir/work" status -s -- release-notes.pending.json)" ] || fail "guard deletion not detected"
-	commit_update "$dir" true
-	if guard_exists "$dir"; then fail "guard remains after the update commit"; fi
-	if git -C "$dir/work" log origin/update --format=%s | grep -q '^Complete release notes'; then
-		fail "release notes cleanup created a separate update commit"
-	fi
+	[ "$(git -C "$dir/work" rev-parse origin/update^)" = "$(cat "$dir/runner/release-history-base")" ] || fail "extra commit on update"
+	[ "$(git -C "$dir/work" log -1 --format=%s origin/update)" = 'Bump version 101' ] || fail "wrong update commit"
+	[ "$(git --git-dir="$dir/origin.git" for-each-ref --format='%(refname)' refs/heads | wc -l)" -eq 2 ] || fail "unexpected branch after publication"
 	if ! git -C "$dir/work" log -1 --format=%s origin/main |
 		grep -Fxq 'Publish release notes for Build No. 101 [skip CI]'; then
 		fail "release notes commit message did not use the release name"
@@ -315,32 +315,60 @@ test_workflow() {
 	dir="$TEST_DIR/no-notes"
 	setup_workflow "$dir"
 	publish_update "$dir"
-	commit_update "$dir" false
-	if guard_exists "$dir"; then fail "guard created without new notes"; fi
+	commit_update "$dir"
 	git -C "$dir/work" show origin/update:build.md | grep -q '^Build 101$' || fail "build update not committed without notes"
 
-	dir="$TEST_DIR/interrupted"
+	dir="$TEST_DIR/legacy-markers"
 	setup_workflow "$dir"
-	workflow_step "Guard release notes before publication" "$dir"
-	expect_failure workflow_step "Check release notes guard" "$dir"
-	guard_exists "$dir" || fail "interrupted build lost guard"
+	git -C "$dir/work" switch -q update
+	printf '{}\n' >"$dir/work/release-notes.pending.json"
+	git -C "$dir/work" add release-notes.pending.json
+	git -C "$dir/work" commit -q -m 'old marker'
+	git -C "$dir/work" push -q origin HEAD:refs/heads/update HEAD:refs/heads/release-notes-guard
+	git -C "$dir/work" rev-parse HEAD >"$dir/runner/release-history-base"
+	git -C "$dir/work" switch -q main
+	workflow_step "Check release notes before publication" "$dir"
+	publish_update "$dir"
+	commit_update "$dir"
+	workflow_step "Finalize release notes" "$dir"
+	git -C "$dir/work" cat-file -e origin/update:release-notes.pending.json || fail "old marker was unexpectedly removed"
+
+	dir="$TEST_DIR/first-update"
+	setup_workflow "$dir" false
+	workflow_step "Check release notes before publication" "$dir"
+	publish_update "$dir"
+	commit_update "$dir"
+	workflow_step "Finalize release notes" "$dir"
+	[ "$(git -C "$dir/work" rev-list --count origin/update)" = 1 ] || fail "extra commit on first update"
 
 	dir="$TEST_DIR/concurrent"
 	setup_workflow "$dir"
-	workflow_step "Guard release notes before publication" "$dir"
+	workflow_step "Check release notes before publication" "$dir"
 	edit_main "$dir"
 	publish_update "$dir"
+	commit_update "$dir"
 	expect_failure workflow_step "Finalize release notes" "$dir"
-	guard_exists "$dir" || fail "concurrent edit lost guard"
 	git -C "$dir/work" show origin/main:release-notes.md | grep -q 'New edit' || fail "concurrent edit lost"
-	expect_failure workflow_step "Check release notes guard" "$dir"
 
 	dir="$TEST_DIR/early-edit"
 	setup_workflow "$dir"
 	edit_main "$dir"
-	expect_failure workflow_step "Guard release notes before publication" "$dir"
-	if guard_exists "$dir"; then fail "guard created before failed publication"; fi
-	echo "PASS: publication guard, interruption, and concurrent edits"
+	expect_failure workflow_step "Check release notes before publication" "$dir"
+
+	dir="$TEST_DIR/changed-update"
+	setup_workflow "$dir"
+	workflow_step "Check release notes before publication" "$dir"
+	publish_update "$dir"
+	commit_update "$dir"
+	git clone -q -b update "$dir/origin.git" "$dir/other"
+	printf 'Concurrent build\n' >"$dir/other/build.md"
+	git -C "$dir/other" add build.md
+	git -C "$dir/other" -c user.name=Test -c user.email=test@example.invalid commit -q -m 'concurrent update'
+	git -C "$dir/other" push -q origin HEAD:refs/heads/update
+	workflow_step "Finalize release notes" "$dir"
+	git -C "$dir/work" show origin/update:build.md | grep -q '^Concurrent build$' || fail "concurrent update lost"
+	git -C "$dir/work" show origin/main:release-notes.md | grep -q '^## Build No. 101 (2026-12-07)$' || fail "notes not finalized after concurrent update"
+	echo "PASS: publication and concurrent edits"
 }
 
 test_module_version
