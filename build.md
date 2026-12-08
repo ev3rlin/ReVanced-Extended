@@ -1,5 +1,11 @@
-### Changelog  
-YouTube-RVX: 21.13.164  
-Patches: anddea/revanced-patches/patches-4.3.0.mpp  
-[Patches Changelog](https://github.com/anddea/revanced-patches/releases/tag/v4.3.0)  
-CLI: MorpheApp/morphe-cli/morphe-desktop-1.17.0-all.jar  
+## Build No. 37
+
+### Changelog:  
+CLI: MorpheApp/morphe-cli/morphe-desktop-2.6.3-all.jar  
+YouTube-Music-RVX (arm64-v8a): 9.35.54  
+YouTube-Music-RVX (arm-v7a): 9.35.54  
+YouTube-RVX: 21.35.448  
+Patches: MorpheApp/morphe-patches/patches-2.5.0.mpp  
+[Patches Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.5.0)  
+
+- Migrated to Morphe patches
