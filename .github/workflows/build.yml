@@ -121,6 +121,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: $GITHUB_REPOSITORY
           NEXT_VER_CODE: ${{ steps.release_info.outputs.NEXT_VER_CODE }}
+          RELEASE_NAME: ${{ steps.release_info.outputs.NAME }}
 
       - name: Commit config after successful build
         if: ${{ inputs.from_ci }}
