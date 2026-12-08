@@ -25,6 +25,21 @@ expect_failure() {
 	fi
 }
 
+test_module_version() (
+	source "$ROOT/utils.sh"
+	local dir="$TEST_DIR/module-version"
+	mkdir -p "$dir"
+	NEXT_VER_CODE=101
+	ENABLE_MODULE_UPDATE=true
+	RELEASE_NAME='Custom release [dev]'
+	module_prop test 'YouTube' '21.35.448 (patches 1.2)' desc url "$dir"
+	grep -Fxq 'version=v21.35.448 (patches 1.2) (Custom release [dev])' "$dir/module.prop" || fail "release name missing from module version"
+	grep -Fxq 'versionCode=101' "$dir/module.prop" || fail "module version code changed"
+	grep -Fxq 'updateJson=url' "$dir/module.prop" || fail "module update URL changed"
+
+	echo "PASS: module version with release name"
+)
+
 test_notes() {
 	local dir="$TEST_DIR/notes"
 	mkdir -p "$dir"
@@ -296,6 +311,7 @@ test_workflow() {
 	echo "PASS: publication guard, interruption, and concurrent edits"
 }
 
+test_module_version
 test_notes
 test_history
 test_order

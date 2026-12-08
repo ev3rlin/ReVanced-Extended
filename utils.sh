@@ -990,13 +990,17 @@ module_config() {
 PKG_VER=$3
 MODULE_ARCH=$ma" >"$1/config"
 }
+
+# [--- custom by @ev3rlin ---]
 module_prop() {
 	echo "id=${1}
 name=${2}
-version=v${3}
+version=v${3} (${RELEASE_NAME})
+
 versionCode=${NEXT_VER_CODE}
 author=ev3rlin
 description=${4}" >"${6}/module.prop"
 
 	if [ "$ENABLE_MODULE_UPDATE" = true ]; then echo "updateJson=${5}" >>"${6}/module.prop"; fi
 }
+# [--- ---]
