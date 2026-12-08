@@ -256,13 +256,23 @@ publish_update() {
 	local dir=$1
 	printf 'Build 101\n' >"$dir/runner/module-changelog.md"
 	printf '[]\n' >"$dir/runner/release-history-next.json"
+	printf 'Build state\n' >"$dir/work/build-state.tmp"
 	mkdir -p "$dir/work/build"
 	workflow_step "Update changelog and update json" "$dir"
 }
 
 commit_update() {
-	local dir=$1
-	git -C "$dir/work" add -A
+	local dir=$1 has_notes=$2 pattern expression replacement
+	local -a paths
+	pattern=$(sed -n 's/^          file_pattern: //p' "$WORKFLOW")
+	expression="\${{ steps.release_notes.outputs.has_notes == 'true' && ' release-notes.pending.json' || '' }}"
+	replacement=
+	if [ "$has_notes" = true ]; then replacement=' release-notes.pending.json'; fi
+	[[ "$pattern" == *"$expression"* ]] || fail "unexpected workflow file pattern"
+	pattern=${pattern/"$expression"/"$replacement"}
+	read -r -a paths <<<"$pattern"
+	[ -n "$(git -C "$dir/work" status -s -- "${paths[@]}")" ] || fail "commit action did not detect changes"
+	git -C "$dir/work" add "${paths[@]}"
 	git -C "$dir/work" commit -q -m "Bump version 101"
 	git -C "$dir/work" push -q origin HEAD:refs/heads/update
 }
@@ -290,7 +300,8 @@ test_workflow() {
 	publish_update "$dir"
 	workflow_step "Finalize release notes" "$dir"
 	guard_exists "$dir" || fail "guard was removed before the update commit"
-	commit_update "$dir"
+	[ -n "$(git -C "$dir/work" status -s -- release-notes.pending.json)" ] || fail "guard deletion not detected"
+	commit_update "$dir" true
 	if guard_exists "$dir"; then fail "guard remains after the update commit"; fi
 	if git -C "$dir/work" log origin/update --format=%s | grep -q '^Complete release notes'; then
 		fail "release notes cleanup created a separate update commit"
@@ -300,6 +311,13 @@ test_workflow() {
 		fail "release notes commit message did not use the release name"
 	fi
 	git -C "$dir/work" show origin/main:release-notes.md | grep -q '^## Build No. 101 (2026-12-07)$' || fail "published header missing"
+
+	dir="$TEST_DIR/no-notes"
+	setup_workflow "$dir"
+	publish_update "$dir"
+	commit_update "$dir" false
+	if guard_exists "$dir"; then fail "guard created without new notes"; fi
+	git -C "$dir/work" show origin/update:build.md | grep -q '^Build 101$' || fail "build update not committed without notes"
 
 	dir="$TEST_DIR/interrupted"
 	setup_workflow "$dir"

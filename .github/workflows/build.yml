@@ -335,12 +335,12 @@ jobs:
             echo "::error::The update branch changed while finalizing release notes; the guard remains. See README.md."
             exit 1
           fi
-          git rm release-notes.pending.json
+          rm release-notes.pending.json
 
       - uses: stefanzweifel/git-auto-commit-action@v7
         if: github.ref_name == 'main'
         with:
           branch: update
           skip_checkout: true
-          file_pattern: build.md build-state.md release-history.json *-update.json release-notes.pending.json
+          file_pattern: build.md build-state.md release-history.json *-update.json${{ steps.release_notes.outputs.has_notes == 'true' && ' release-notes.pending.json' || '' }}
           commit_message: Bump version ${{ steps.release_info.outputs.NEXT_VER_CODE }}
