@@ -25,6 +25,21 @@ expect_failure() {
 	fi
 }
 
+test_module_version() (
+	source "$ROOT/utils.sh"
+	local dir="$TEST_DIR/module-version"
+	mkdir -p "$dir"
+	NEXT_VER_CODE=101
+	ENABLE_MODULE_UPDATE=true
+	RELEASE_NAME='Custom release [dev]'
+	module_prop test 'YouTube' '21.35.448 (patches 1.2)' desc url "$dir"
+	grep -Fxq 'version=v21.35.448 (patches 1.2) (Custom release [dev])' "$dir/module.prop" || fail "release name missing from module version"
+	grep -Fxq 'versionCode=101' "$dir/module.prop" || fail "module version code changed"
+	grep -Fxq 'updateJson=url' "$dir/module.prop" || fail "module update URL changed"
+
+	echo "PASS: module version with release name"
+)
+
 test_notes() {
 	local dir="$TEST_DIR/notes"
 	mkdir -p "$dir"
@@ -159,6 +174,7 @@ workflow_step() {
 		script && /^          / {
 			line=substr($0, 11)
 			gsub(/\$\{\{ steps.release_info.outputs.NEXT_VER_CODE \}\}/, "101", line)
+			gsub(/\$\{\{ steps.release_info.outputs.NAME \}\}/, "Build No. 101", line)
 			print line
 			next
 		}
@@ -242,8 +258,12 @@ publish_update() {
 	printf '[]\n' >"$dir/runner/release-history-next.json"
 	mkdir -p "$dir/work/build"
 	workflow_step "Update changelog and update json" "$dir"
-	git -C "$dir/work" add build.md release-history.json dummy-update.json
-	git -C "$dir/work" commit -q -m publish
+}
+
+commit_update() {
+	local dir=$1
+	git -C "$dir/work" add -A
+	git -C "$dir/work" commit -q -m "Bump version 101"
 	git -C "$dir/work" push -q origin HEAD:refs/heads/update
 }
 
@@ -269,7 +289,16 @@ test_workflow() {
 	guard_exists "$dir" || fail "guard missing before publication"
 	publish_update "$dir"
 	workflow_step "Finalize release notes" "$dir"
-	if guard_exists "$dir"; then fail "guard remains after success"; fi
+	guard_exists "$dir" || fail "guard was removed before the update commit"
+	commit_update "$dir"
+	if guard_exists "$dir"; then fail "guard remains after the update commit"; fi
+	if git -C "$dir/work" log origin/update --format=%s | grep -q '^Complete release notes'; then
+		fail "release notes cleanup created a separate update commit"
+	fi
+	if ! git -C "$dir/work" log -1 --format=%s origin/main |
+		grep -Fxq 'Publish release notes for Build No. 101 [skip CI]'; then
+		fail "release notes commit message did not use the release name"
+	fi
 	git -C "$dir/work" show origin/main:release-notes.md | grep -q '^## Build No. 101 (2026-12-07)$' || fail "published header missing"
 
 	dir="$TEST_DIR/interrupted"
@@ -296,6 +325,7 @@ test_workflow() {
 	echo "PASS: publication guard, interruption, and concurrent edits"
 }
 
+test_module_version
 test_notes
 test_history
 test_order

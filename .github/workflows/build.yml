@@ -121,6 +121,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: $GITHUB_REPOSITORY
           NEXT_VER_CODE: ${{ steps.release_info.outputs.NEXT_VER_CODE }}
+          RELEASE_NAME: ${{ steps.release_info.outputs.NAME }}
 
       - name: Commit config after successful build
         if: ${{ inputs.from_ci }}
@@ -259,14 +260,6 @@ jobs:
 
           find . -name "*-update.json" | grep . || : >dummy-update.json
 
-      - uses: stefanzweifel/git-auto-commit-action@v7
-        if: github.ref_name == 'main'
-        with:
-          branch: update
-          skip_checkout: true
-          file_pattern: build.md build-state.md release-history.json *-update.json
-          commit_message: Bump version ${{ steps.release_info.outputs.NEXT_VER_CODE }}
-
       - name: Report to Telegram
         env:
           TG_TOKEN: ${{ secrets.TG_TOKEN }}
@@ -333,7 +326,7 @@ jobs:
           git -C "$MAIN_DIR" add release-notes.md
           git -C "$MAIN_DIR" -c user.name="github-actions[bot]" \
             -c user.email="github-actions[bot]@users.noreply.github.com" \
-            commit -m "Record release notes for build ${{ steps.release_info.outputs.NEXT_VER_CODE }} [skip ci]"
+            commit -m "Publish release notes for ${{ steps.release_info.outputs.NAME }} [skip CI]"
           git -C "$MAIN_DIR" push origin HEAD:refs/heads/main
 
           git fetch origin
@@ -343,7 +336,11 @@ jobs:
             exit 1
           fi
           git rm release-notes.pending.json
-          git -c user.name="github-actions[bot]" \
-            -c user.email="github-actions[bot]@users.noreply.github.com" \
-            commit -m "Complete release notes for build ${{ steps.release_info.outputs.NEXT_VER_CODE }}"
-          git push origin HEAD:refs/heads/update
+
+      - uses: stefanzweifel/git-auto-commit-action@v7
+        if: github.ref_name == 'main'
+        with:
+          branch: update
+          skip_checkout: true
+          file_pattern: build.md build-state.md release-history.json *-update.json release-notes.pending.json
+          commit_message: Bump version ${{ steps.release_info.outputs.NEXT_VER_CODE }}
