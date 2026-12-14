@@ -1,5 +1,9 @@
 [
   {
+    "version": "38",
+    "changelog": "### Changelog:  \nCLI: MorpheApp/morphe-cli/morphe-desktop-2.7.0-all.jar  \nPatches: MorpheApp/morphe-patches/patches-2.6.0.mpp  \n[Patches Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.6.0)  \n"
+  },
+  {
     "version": "37",
     "changelog": "### Changelog:  \nCLI: MorpheApp/morphe-cli/morphe-desktop-2.6.3-all.jar  \nYouTube-Music-RVX (arm64-v8a): 9.35.54  \nYouTube-Music-RVX (arm-v7a): 9.35.54  \nYouTube-RVX: 21.35.448  \nPatches: MorpheApp/morphe-patches/patches-2.5.0.mpp  \n[Patches Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.5.0)  \n\n- Migrated to Morphe patches\n\n"
   }
