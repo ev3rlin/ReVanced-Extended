@@ -1,3 +1,10 @@
+## Build No. 39
+
+### Changelog:  
+CLI: MorpheApp/morphe-cli/morphe-desktop-2.8.0-all.jar  
+Patches: MorpheApp/morphe-patches/patches-2.7.0.mpp  
+[Patches Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.7.0)
+
 ## Build No. 38
 
 ### Changelog:  

@@ -1,6 +1,6 @@
 {
-  "version": "v9.35.54 (patches 2.6.0.mpp) (Build No. 38)",
-  "versionCode": 38,
-  "zipUrl": "https://github.com/ev3rlin/ReVanced-Extended/releases/download/38/youtube-music-revanced-extended-module-v9.35.54-arm-v7a.zip",
+  "version": "v9.35.54 (patches 2.7.0.mpp) (Build No. 39)",
+  "versionCode": 39,
+  "zipUrl": "https://github.com/ev3rlin/ReVanced-Extended/releases/download/39/youtube-music-revanced-extended-module-v9.35.54-arm-v7a.zip",
   "changelog": "https://raw.githubusercontent.com/ev3rlin/ReVanced-Extended/update/build.md"
 }
