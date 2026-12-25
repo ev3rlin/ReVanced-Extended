@@ -1,5 +1,9 @@
 [
   {
+    "version": "40",
+    "changelog": "### Changelog:  \nPatches: MorpheApp/morphe-patches/patches-2.8.0.mpp  \n[Patches Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.8.0)  \n"
+  },
+  {
     "version": "39",
     "changelog": "### Changelog:  \nCLI: MorpheApp/morphe-cli/morphe-desktop-2.8.0-all.jar  \nPatches: MorpheApp/morphe-patches/patches-2.7.0.mpp  \n[Patches Changelog](https://github.com/MorpheApp/morphe-patches/releases/tag/v2.7.0)  \n"
   },
